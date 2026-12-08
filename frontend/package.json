@@ -1,0 +1,12 @@
+{
+  "name": "dsusd-keplr-client",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@cosmjs/cosmwasm-stargate": "^0.34.0",
+    "@cosmjs/proto-signing": "^0.34.0",
+    "@cosmjs/stargate": "^0.34.0"
+  },
+  "devDependencies": { "typescript": "^5.8.0" }
+}

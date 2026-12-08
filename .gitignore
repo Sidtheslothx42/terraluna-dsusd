@@ -1,0 +1,7 @@
+target/
+artifacts/
+node_modules/
+frontend/.env
+.env
+*.wasm
+.DS_Store
