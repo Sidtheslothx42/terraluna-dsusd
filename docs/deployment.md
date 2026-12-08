@@ -9,10 +9,10 @@ export CHAIN_ID="phoenix-1"
 export RPC="https://terra-rpc.publicnode.com:443"
 export REST="https://terra-lcd.publicnode.com"
 export NATIVE_DENOM="uluna"
-export DEEPSTATE_VALIDATOR="terravaloper_replace_with_verified_address"
+export DEEPSTATE_VALIDATOR="terravaloper1re2zywqcy5j9a55mzln0c8wya35qluen2w5vnr"
 ```
 
-Do not use the placeholder validator address. Verify it from the selected network's staking endpoint and from DeepState's official communication channel.
+This is the Deep State operator address published by the validator's official site. Still verify it from the selected network's staking endpoint immediately before deployment.
 
 ## 2. Create the admin wallet
 
