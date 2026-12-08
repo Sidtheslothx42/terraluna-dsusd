@@ -5,12 +5,14 @@ A CosmWasm vault for Terra that locks native LUNA (`uluna`) into a configured va
 ## User flow
 
 1. A user calls `Lock` with native `uluna`.
-2. The vault delegates that LUNA to the configured DeepState validator and mints the same amount of DSUSD to the user.
+2. The vault charges a default protocol fee of **0.1%** (10 basis points) in native LUNA to the admin wallet, delegates the net amount to the configured DeepState validator, and mints DSUSD equal to that net locked principal.
 3. The user sends DSUSD to the vault with the `burn_for_unlock` CW20 hook. The vault burns the DSUSD and starts an undelegation for the same principal amount.
 4. Terra's staking module releases the undelegated LUNA after its chain-level unbonding period, currently 21 days on the documented Terra configuration. The vault adds a configurable 3-day batch delay, so the default user-facing exit is 24 days.
 5. After `ready_at`, the user calls `ClaimExit` to receive the returned native LUNA.
 
 The DSUSD supply is not capped by this contract. Its practical supply is limited only by the amount of native principal successfully locked and by the configured DSUSD CW20 token's minter permissions. The vault must be configured as the DSUSD minter.
+
+The protocol fee is stored as basis points in contract configuration. Only the admin can change it through `UpdateConfig`; it is bounded between 0% and 100%. The fee is charged at lock time, and the lock event records the gross amount, net amount, fee amount, and active fee rate.
 
 ## Admin and rewards
 

@@ -52,11 +52,14 @@ The vault must be known before the token's minter is finalized. If the token is 
   "validator": "terravaloper1...",
   "native_denom": "uluna",
   "dsusd_token": "terra1...",
-  "batch_delay_seconds": 259200
+  "batch_delay_seconds": 259200,
+  "protocol_fee_bps": 10
 }
 ```
 
 The default exit readiness time is `undelegation time + 259200 seconds`. The contract records a fixed `ready_at` per exit so later config changes do not rewrite existing user promises.
+
+`protocol_fee_bps: 10` means a 0.1% native LUNA fee on each lock. The fee is transferred to the configured admin wallet, while DSUSD is minted only against the net delegated amount. Only the admin can change this value with `UpdateConfig`; set it to `0` to disable the fee.
 
 ## 6. Configure Keplr
 

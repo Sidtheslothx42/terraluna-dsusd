@@ -9,6 +9,8 @@ pub struct InstantiateMsg {
     pub dsusd_token: String,
     /// Additional delay after the chain's unbonding period, in seconds. Defaults to 259200 (3 days).
     pub batch_delay_seconds: Option<u64>,
+    /// Protocol fee in basis points charged on each lock. Defaults to 10 (0.1%).
+    pub protocol_fee_bps: Option<u64>,
 }
 
 #[cw_serde]
@@ -27,6 +29,7 @@ pub enum ExecuteMsg {
     UpdateConfig {
         validator: Option<String>,
         batch_delay_seconds: Option<u64>,
+        protocol_fee_bps: Option<u64>,
     },
 }
 
@@ -60,6 +63,7 @@ pub struct ConfigResponse {
     pub native_denom: String,
     pub dsusd_token: String,
     pub batch_delay_seconds: u64,
+    pub protocol_fee_bps: u64,
 }
 
 #[cw_serde]

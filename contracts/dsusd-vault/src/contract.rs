@@ -8,6 +8,8 @@ use cw_storage_plus::Bound;
 use crate::{error::ContractError, msg::*, state::*};
 
 const DEFAULT_BATCH_DELAY: u64 = 3 * 24 * 60 * 60;
+const DEFAULT_PROTOCOL_FEE_BPS: u64 = 10;
+const MAX_PROTOCOL_FEE_BPS: u64 = 10_000;
 
 #[entry_point]
 pub fn instantiate(
@@ -21,6 +23,10 @@ pub fn instantiate(
     if msg.batch_delay_seconds == Some(0) {
         return Err(ContractError::ZeroAmount);
     }
+    let protocol_fee_bps = msg.protocol_fee_bps.unwrap_or(DEFAULT_PROTOCOL_FEE_BPS);
+    if protocol_fee_bps > MAX_PROTOCOL_FEE_BPS {
+        return Err(ContractError::InvalidFunds);
+    }
     CONFIG.save(
         deps.storage,
         &Config {
@@ -29,6 +35,7 @@ pub fn instantiate(
             native_denom: msg.native_denom.clone(),
             dsusd_token,
             batch_delay_seconds: msg.batch_delay_seconds.unwrap_or(DEFAULT_BATCH_DELAY),
+            protocol_fee_bps,
         },
     )?;
     TOTAL_LOCKED.save(deps.storage, &Uint128::zero())?;
@@ -55,7 +62,8 @@ pub fn execute(
         ExecuteMsg::UpdateConfig {
             validator,
             batch_delay_seconds,
-        } => update_config(deps, info, validator, batch_delay_seconds),
+            protocol_fee_bps,
+        } => update_config(deps, info, validator, batch_delay_seconds, protocol_fee_bps),
     }
 }
 
@@ -71,7 +79,14 @@ fn lock(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
     if funds.amount.is_zero() {
         return Err(ContractError::ZeroAmount);
     }
-    let amount = funds.amount;
+    let gross_amount = funds.amount;
+    let fee = gross_amount.multiply_ratio(cfg.protocol_fee_bps, 10_000u128);
+    let amount = gross_amount
+        .checked_sub(fee)
+        .map_err(|_| ContractError::ZeroAmount)?;
+    if amount.is_zero() {
+        return Err(ContractError::ZeroAmount);
+    }
     let mut position = POSITIONS
         .may_load(deps.storage, &info.sender)?
         .unwrap_or(Position {
@@ -93,17 +108,25 @@ fn lock(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
     let delegate = CosmosMsg::Staking(StakingMsg::Delegate {
         validator: cfg.validator.clone(),
         amount: Coin {
-            denom: cfg.native_denom,
+            denom: cfg.native_denom.clone(),
             amount,
         },
     });
-    Ok(Response::new()
-        .add_messages([delegate, mint])
-        .add_attributes([
-            ("action", "lock"),
-            ("owner", info.sender.as_str()),
-            ("amount", &amount.to_string()),
-        ]))
+    let mut response = Response::new().add_messages([delegate, mint]);
+    if !fee.is_zero() {
+        response = response.add_message(BankMsg::Send {
+            to_address: cfg.admin.to_string(),
+            amount: vec![coin(fee.u128(), cfg.native_denom.clone())],
+        });
+    }
+    Ok(response.add_attributes([
+        ("action", "lock"),
+        ("owner", info.sender.as_str()),
+        ("gross_amount", &gross_amount.to_string()),
+        ("amount", &amount.to_string()),
+        ("protocol_fee", &fee.to_string()),
+        ("protocol_fee_bps", &cfg.protocol_fee_bps.to_string()),
+    ]))
 }
 
 fn receive_dsusd(
@@ -287,6 +310,7 @@ fn update_config(
     info: MessageInfo,
     validator: Option<String>,
     batch_delay_seconds: Option<u64>,
+    protocol_fee_bps: Option<u64>,
 ) -> Result<Response, ContractError> {
     CONFIG.update(deps.storage, |mut cfg| -> Result<_, ContractError> {
         if info.sender != cfg.admin {
@@ -300,6 +324,12 @@ fn update_config(
                 return Err(ContractError::ZeroAmount);
             }
             cfg.batch_delay_seconds = d;
+        }
+        if let Some(fee) = protocol_fee_bps {
+            if fee > MAX_PROTOCOL_FEE_BPS {
+                return Err(ContractError::InvalidFunds);
+            }
+            cfg.protocol_fee_bps = fee;
         }
         Ok(cfg)
     })?;
@@ -327,6 +357,7 @@ fn config_response(deps: Deps) -> Result<ConfigResponse, ContractError> {
         native_denom: c.native_denom,
         dsusd_token: c.dsusd_token.to_string(),
         batch_delay_seconds: c.batch_delay_seconds,
+        protocol_fee_bps: c.protocol_fee_bps,
     })
 }
 fn position_response(deps: Deps, address: String) -> Result<PositionResponse, ContractError> {

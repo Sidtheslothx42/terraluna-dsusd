@@ -9,6 +9,7 @@ pub struct Config {
     pub native_denom: String,
     pub dsusd_token: Addr,
     pub batch_delay_seconds: u64,
+    pub protocol_fee_bps: u64,
 }
 
 #[cw_serde]
